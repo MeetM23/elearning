@@ -58,13 +58,13 @@ $categories = $conn->query($categories_query);
                             </a>
                             <ul class="dropdown-menu">
                                 <?php if ($_SESSION['role'] == 'student'): ?>
-                                    <li><a class="dropdown-item" href="student/dashboard.php">Dashboard</a></li>
-                                    <li><a class="dropdown-item" href="student/enrolled_courses.php">My Courses</a></li>
+                                    <li><a class="dropdown-item" href="student_dashboard.php">Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="student_courses.php">My Courses</a></li>
                                 <?php elseif ($_SESSION['role'] == 'instructor'): ?>
-                                    <li><a class="dropdown-item" href="instructor/dashboard.php">Dashboard</a></li>
-                                    <li><a class="dropdown-item" href="instructor/my_courses.php">My Courses</a></li>
+                                    <li><a class="dropdown-item" href="instructor_dashboard.php">Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="instructor_courses.php">My Courses</a></li>
                                 <?php elseif ($_SESSION['role'] == 'admin'): ?>
-                                    <li><a class="dropdown-item" href="admin/dashboard.php">Admin Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="admin_dashboard.php">Admin Dashboard</a></li>
                                 <?php endif; ?>
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="logout.php">Logout</a></li>

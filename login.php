@@ -20,11 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $success = $result['message'];
             // Redirect based on role
             if ($_SESSION['role'] === 'admin') {
-                redirect('admin/dashboard.php');
+                redirect('admin_dashboard.php');
             } elseif ($_SESSION['role'] === 'instructor') {
-                redirect('instructor/dashboard.php');
+                redirect('instructor_dashboard.php');
             } else {
-                redirect('student/dashboard.php');
+                redirect('student_dashboard.php');
             }
         } else {
             $error = $result['message'];
