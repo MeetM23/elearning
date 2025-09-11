@@ -1,6 +1,6 @@
 <?php
-session_start();
-require_once 'includes/db_connect.php';
+$page_title = 'My Courses';
+require_once __DIR__ . '/includes/header.php';
 require_once 'includes/auth.php';
 
 // Require student role
@@ -53,25 +53,6 @@ $average_progress = $total_courses > 0 ? round($total_progress / $total_courses,
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body class="bg-light">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-        <div class="container">
-            <a class="navbar-brand" href="index.php">
-                <i class="fas fa-graduation-cap"></i> E-Learning Platform
-            </a>
-            <div class="navbar-nav me-auto">
-                <a class="nav-link" href="student_dashboard.php">Dashboard</a>
-                <a class="nav-link" href="courses.php">Browse Courses</a>
-                <a class="nav-link active" href="student_courses.php">My Courses</a>
-            </div>
-            <div class="navbar-nav">
-                <span class="navbar-text me-3">
-                    <i class="fas fa-user-graduate"></i> <?php echo $_SESSION['name']; ?>
-                </span>
-                <a href="logout.php" class="btn btn-outline-light btn-sm">Logout</a>
-            </div>
-        </div>
-    </nav>
-
     <div class="container mt-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1>My Enrolled Courses</h1>
@@ -231,6 +212,4 @@ $average_progress = $total_courses > 0 ? round($total_progress / $total_courses,
         <?php endif; ?>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<?php include __DIR__ . '/includes/footer.php'; ?>

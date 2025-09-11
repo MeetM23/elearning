@@ -171,6 +171,9 @@ document.addEventListener('DOMContentLoaded', function() {
         document.body.appendChild(container);
     }
 
+    // Expose notification globally for legacy calls
+    try { window.showNotification = showNotification; } catch (e) {}
+
     // Course enrollment function
     function enrollInCourse(courseId) {
         fetch('enroll_course.php', {
@@ -234,6 +237,179 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // Lesson completion via AJAX
+    document.body.addEventListener('click', function(e) {
+        const target = e.target.closest('.lesson-complete-btn');
+        if (!target) return;
+
+        const lessonId = parseInt(target.getAttribute('data-lesson-id'));
+        const courseId = parseInt(target.getAttribute('data-course-id'));
+        if (!lessonId || !courseId) return;
+
+        target.disabled = true;
+
+        fetch('mark_lesson_complete.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lesson_id: lessonId, course_id: courseId })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) throw new Error(data.message || 'Failed');
+
+            // Replace button with Completed badge
+            const badge = document.createElement('span');
+            badge.className = 'badge bg-success lesson-completed-badge';
+            badge.setAttribute('data-lesson-id', String(lessonId));
+            badge.textContent = 'Completed';
+            target.replaceWith(badge);
+
+            // Update progress UI
+            const text = document.getElementById('overallProgressText');
+            const bar = document.getElementById('overallProgressBar');
+            const barText = document.getElementById('overallProgressBarText');
+            if (text) text.textContent = data.progress;
+            if (bar) bar.style.width = (data.progress || 0) + '%';
+            if (barText) barText.textContent = (data.progress || 0) + '%';
+
+            if (window.ELearning && window.ELearning.showNotification) {
+                window.ELearning.showNotification('Lesson marked complete!', 'success');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            if (window.ELearning && window.ELearning.showNotification) {
+                window.ELearning.showNotification('Could not mark lesson complete', 'danger');
+            }
+            target.disabled = false;
+        });
+    });
+
+    // Load lesson into viewer iframe
+    document.body.addEventListener('click', function(e) {
+        const viewBtn = e.target.closest('.lesson-view-btn');
+        if (!viewBtn) return;
+        const url = viewBtn.getAttribute('data-video-url') || '';
+        const title = viewBtn.getAttribute('data-lesson-title') || 'Lesson';
+        const desc = viewBtn.getAttribute('data-lesson-desc') || '';
+        const lessonId = parseInt(viewBtn.getAttribute('data-lesson-id') || '0');
+        const lessonIndex = parseInt(viewBtn.getAttribute('data-index') || '-1');
+
+        const titleEl = document.getElementById('lessonTitle');
+        const descEl = document.getElementById('lessonDesc');
+        if (titleEl) titleEl.textContent = title;
+        if (descEl) descEl.textContent = desc;
+
+        const container = document.getElementById('viewerContainer');
+        if (!container) return;
+
+        // Decide embedding based on URL
+        let inner;
+        if (url.includes('youtube.com') || url.includes('youtu.be')) {
+            const embedUrl = toYouTubeEmbed(url);
+            inner = `<div class="ratio ratio-16x9"><iframe src="${embedUrl}" allowfullscreen></iframe></div>`;
+        } else if (url.endsWith('.mp4') || url.endsWith('.webm') || url.endsWith('.ogg')) {
+            inner = `<video id="videoPlayer" class="w-100" controls><source src="${url}"></video>`;
+        } else if (url) {
+            inner = `<div class="ratio ratio-16x9"><iframe src="${url}" allowfullscreen></iframe></div>`;
+        } else {
+            inner = `<div class="ratio ratio-16x9 bg-light d-flex align-items-center justify-content-center rounded"><div class="text-muted"><i class="fas fa-book-open"></i> No video. Read the description above.</div></div>`;
+        }
+        container.innerHTML = inner;
+
+        // Persist last viewed
+        try {
+            localStorage.setItem('lastCourseLesson', JSON.stringify({ lessonId, lessonIndex }));
+        } catch (e) {}
+
+        // Load notes for this lesson
+        loadNotes(lessonId);
+    });
+
+    function toYouTubeEmbed(url) {
+        try {
+            if (url.includes('youtu.be/')) {
+                const id = url.split('youtu.be/')[1].split(/[?&]/)[0];
+                return `https://www.youtube.com/embed/${id}`;
+            }
+            const u = new URL(url);
+            const id = u.searchParams.get('v');
+            if (id) return `https://www.youtube.com/embed/${id}`;
+        } catch (e) { /* ignore */ }
+        return url;
+    }
+
+    // Next/Prev/Resume
+    document.getElementById('prevLessonBtn')?.addEventListener('click', () => gotoRelLesson(-1));
+    document.getElementById('nextLessonBtn')?.addEventListener('click', () => gotoRelLesson(1));
+    document.getElementById('resumeLessonBtn')?.addEventListener('click', () => {
+        const last = safeParse(localStorage.getItem('lastCourseLesson'));
+        if (last && window.LESSONS && last.lessonIndex >= 0 && last.lessonIndex < window.LESSONS.length) {
+            const L = window.LESSONS[last.lessonIndex];
+            triggerView(L, last.lessonIndex);
+        } else if (window.LESSONS && window.LESSONS.length > 0) {
+            triggerView(window.LESSONS[0], 0);
+        }
+    });
+
+    function gotoRelLesson(delta) {
+        if (!window.LESSONS || !window.LESSONS.length) return;
+        const last = safeParse(localStorage.getItem('lastCourseLesson')) || { lessonIndex: 0 };
+        let nextIdx = Math.min(window.LESSONS.length - 1, Math.max(0, (last.lessonIndex || 0) + delta));
+        const L = window.LESSONS[nextIdx];
+        triggerView(L, nextIdx);
+    }
+
+    function triggerView(lesson, idx) {
+        // Find any corresponding View button and click, otherwise manually render
+        const btn = document.querySelector(`.lesson-view-btn[data-lesson-id="${lesson.id}"]`);
+        if (btn) { btn.click(); return; }
+        const titleEl = document.getElementById('lessonTitle');
+        const descEl = document.getElementById('lessonDesc');
+        if (titleEl) titleEl.textContent = lesson.title || 'Lesson';
+        if (descEl) descEl.textContent = lesson.description || '';
+        const container = document.getElementById('viewerContainer');
+        if (!container) return;
+        let inner;
+        const url = lesson.video_url || '';
+        if (url.includes('youtube.com') || url.includes('youtu.be')) {
+            const embedUrl = toYouTubeEmbed(url);
+            inner = `<div class="ratio ratio-16x9"><iframe src="${embedUrl}" allowfullscreen></iframe></div>`;
+        } else if (url.endsWith('.mp4') || url.endsWith('.webm') || url.endsWith('.ogg')) {
+            inner = `<video id="videoPlayer" class="w-100" controls><source src="${url}"></video>`;
+        } else if (url) {
+            inner = `<div class="ratio ratio-16x9"><iframe src="${url}" allowfullscreen></iframe></div>`;
+        } else {
+            inner = `<div class="ratio ratio-16x9 bg-light d-flex align-items-center justify-content-center rounded"><div class="text-muted"><i class="fas fa-book-open"></i> No video. Read the description above.</div></div>`;
+        }
+        container.innerHTML = inner;
+        try { localStorage.setItem('lastCourseLesson', JSON.stringify({ lessonId: lesson.id, lessonIndex: idx })); } catch (e) {}
+        loadNotes(lesson.id);
+    }
+
+    function safeParse(v) { try { return JSON.parse(v); } catch { return null; } }
+
+    // Notes save/load
+    document.getElementById('saveNotesBtn')?.addEventListener('click', () => {
+        const last = safeParse(localStorage.getItem('lastCourseLesson'));
+        const textarea = document.getElementById('lessonNotes');
+        if (!last || !last.lessonId || !textarea) return;
+        const payload = { lesson_id: last.lessonId, notes: textarea.value };
+        fetch('save_note.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(r => r.json()).then(data => {
+            if (data.success) { const s = document.getElementById('saveNotesStatus'); if (s) { s.style.display = 'inline'; setTimeout(()=> s.style.display='none', 1500); } }
+        }).catch(()=>{});
+    });
+
+    function loadNotes(lessonId) {
+        const textarea = document.getElementById('lessonNotes');
+        if (!textarea || !lessonId) return;
+        fetch(`save_note.php?lesson_id=${lessonId}`, { method: 'GET' })
+        .then(r => r.ok ? r.json() : { notes: ''})
+        .then(data => { if (data && typeof data.notes === 'string') textarea.value = data.notes; })
+        .catch(()=>{});
+    }
+
     // Auto-save form function
     function autoSaveForm(form) {
         const formData = new FormData(form);
@@ -294,6 +470,36 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize any additional plugins or functionality
     initializePlugins();
+
+    // Start Learning button: resume last or first lesson and scroll to viewer
+    const startBtn = document.getElementById('startLearningBtn');
+    if (startBtn) {
+        startBtn.addEventListener('click', function(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            setTimeout(() => {
+                const last = safeParse(localStorage.getItem('lastCourseLesson'));
+                if (last && window.LESSONS && last.lessonIndex >= 0 && last.lessonIndex < window.LESSONS.length) {
+                    const L = window.LESSONS[last.lessonIndex];
+                    triggerView(L, last.lessonIndex);
+                } else if (window.LESSONS && window.LESSONS.length > 0) {
+                    triggerView(window.LESSONS[0], 0);
+                } else {
+                    // Fallback: click the first visible view button
+                    const btn = document.querySelector('.lesson-view-btn');
+                    if (btn) {
+                        btn.click();
+                    } else {
+                        const container = document.getElementById('viewerContainer');
+                        if (container) {
+                            container.innerHTML = `<div class="ratio ratio-16x9 bg-light d-flex align-items-center justify-content-center rounded"><div class=\"text-muted\"><i class=\"fas fa-info-circle\"></i> No lessons available yet.</div></div>`;
+                        }
+                    }
+                }
+                const target = document.getElementById('learn');
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 0);
+        });
+    }
 });
 
 // Initialize additional plugins
@@ -356,9 +562,14 @@ function formatFileSize(bytes) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-// Export functions for global use
-window.ELearning = {
-    showNotification: showNotification,
-    formatDuration: formatDuration,
-    formatFileSize: formatFileSize
-}; 
+// Export functions for global use (safe even if showNotification is scoped)
+(function() {
+    const notify = (typeof window.showNotification === 'function')
+        ? window.showNotification
+        : function(message) { try { console.log(message); } catch (e) {} };
+    window.ELearning = {
+        showNotification: notify,
+        formatDuration: formatDuration,
+        formatFileSize: formatFileSize
+    };
+})();

@@ -1,6 +1,6 @@
 <?php
-session_start();
-require_once 'includes/db_connect.php';
+$page_title = 'My Course';
+require_once __DIR__ . '/includes/header.php';
 require_once 'includes/auth.php';
 
 // Require student role
@@ -11,6 +11,11 @@ $course_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
 if (!$course_id) {
     redirect('student_courses.php');
+}
+
+// Server-side redirect for Start Learning button
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['start_learning'])) {
+    redirect('student_learn.php?id=' . $course_id);
 }
 
 // Get course details and verify enrollment
@@ -37,9 +42,63 @@ $stmt->bind_param("i", $course_id);
 $stmt->execute();
 $lessons = $stmt->get_result();
 
+// Build lessons list array for PHP-driven navigation
+$lessons_list = [];
+if ($lessons && $lessons->num_rows > 0) {
+    while ($row = $lessons->fetch_assoc()) {
+        $lessons_list[] = $row;
+    }
+}
+
+// Determine active lesson (PHP-first): by lesson_id param, or start flag, or last watched, else first
+$requested_lesson_id = isset($_GET['lesson_id']) ? (int)$_GET['lesson_id'] : 0;
+$start_flag = isset($_GET['start']);
+$active_lesson = null;
+$active_index = -1;
+
+if (!empty($lessons_list)) {
+    // If explicit lesson requested
+    if ($requested_lesson_id > 0) {
+        foreach ($lessons_list as $idx => $l) {
+            if ((int)$l['id'] === $requested_lesson_id) { $active_lesson = $l; $active_index = $idx; break; }
+        }
+    }
+
+    // If start flag, choose first
+    if (!$active_lesson && $start_flag) {
+        $active_lesson = $lessons_list[0];
+        $active_index = 0;
+    }
+
+    // Try last watched (most recent course_progress), then next lesson, else first
+    if (!$active_lesson) {
+        $latest_sql = "SELECT lesson_id FROM course_progress WHERE student_id = ? AND course_id = ? ORDER BY last_watched_at DESC LIMIT 1";
+        $stmt = $conn->prepare($latest_sql);
+        $stmt->bind_param('ii', $user_id, $course_id);
+        $stmt->execute();
+        $latest = $stmt->get_result()->fetch_assoc();
+        if ($latest && $latest['lesson_id']) {
+            // find index
+            $found_index = -1;
+            foreach ($lessons_list as $idx => $l) {
+                if ((int)$l['id'] === (int)$latest['lesson_id']) { $found_index = $idx; break; }
+            }
+            if ($found_index >= 0) {
+                $next_index = min($found_index + 1, count($lessons_list) - 1);
+                $active_index = $next_index;
+                $active_lesson = $lessons_list[$active_index];
+            }
+        }
+    }
+
+    // Fallback to first
+    if (!$active_lesson) { $active_lesson = $lessons_list[0]; $active_index = 0; }
+}
+
 // Get course materials
 $materials_query = "SELECT * FROM materials WHERE course_id = ? ORDER BY created_at";
 $stmt = $conn->prepare($materials_query);
+$stmt->bind_param("i", $course_id);
 $stmt->execute();
 $materials = $stmt->get_result();
 
@@ -111,26 +170,7 @@ if ($lessons->num_rows > 0) {
     <link href="assets/css/style.css" rel="stylesheet">
 </head>
 <body class="bg-light">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-        <div class="container">
-            <a class="navbar-brand" href="index.php">
-                <i class="fas fa-graduation-cap"></i> E-Learning Platform
-            </a>
-            <div class="navbar-nav me-auto">
-                <a class="nav-link" href="student_dashboard.php">Dashboard</a>
-                <a class="nav-link" href="courses.php">Browse Courses</a>
-                <a class="nav-link" href="student_courses.php">My Courses</a>
-            </div>
-            <div class="navbar-nav">
-                <span class="navbar-text me-3">
-                    <i class="fas fa-user-graduate"></i> <?php echo $_SESSION['name']; ?>
-                </span>
-                <a href="logout.php" class="btn btn-outline-light btn-sm">Logout</a>
-            </div>
-        </div>
-    </nav>
-
-    <div class="container-fluid mt-4">
+    <div class="container-fluid mt-0">
         <div class="row">
             <!-- Course Content -->
             <div class="col-md-8">
@@ -179,13 +219,15 @@ if ($lessons->num_rows > 0) {
                                 <p class="mb-3"><?php echo nl2br(htmlspecialchars($course['description'])); ?></p>
                                 
                                 <!-- Progress Bar -->
-                                <div class="mb-3">
-                                    <label class="form-label">Your Progress: <?php echo $course['progress']; ?>%</label>
-                                    <div class="progress">
-                                        <div class="progress-bar bg-success" style="width: <?php echo $course['progress']; ?>%">
-                                            <?php echo $course['progress']; ?>%
+                                <div class="mb-3 d-flex justify-content-between align-items-center">
+                                    <label class="form-label">Your Progress: <span id="overallProgressText"><?php echo $course['progress']; ?></span>%</label>
+                                    <div class="progress" style="flex:1; margin-left:12px;">
+                                        <div id="overallProgressBar" class="progress-bar bg-success" style="width: <?php echo $course['progress']; ?>%">
+                                            <span id="overallProgressBarText"><?php echo $course['progress']; ?>%</span>
                                         </div>
                                     </div>
+                                    <a href="student_course_sections.php?course_id=<?php echo $course_id; ?>" class="btn btn-primary ms-3"><i class="fas fa-play"></i> Continue Learning</a>
+                                    <a href="student_learn.php?id=<?php echo $course_id; ?>" class="btn btn-outline-primary ms-2">Open Learner</a>
                                 </div>
                             </div>
                         </div>
@@ -193,15 +235,92 @@ if ($lessons->num_rows > 0) {
                 </div>
 
                 <!-- Course Content -->
-                <?php if ($lessons->num_rows > 0): ?>
+                <?php if (!empty($lessons_list)): ?>
                     <div class="card">
                         <div class="card-header">
                             <h5 class="mb-0">
                                 <i class="fas fa-play-circle"></i> Course Lessons
                             </h5>
                         </div>
-                        <div class="card-body">
-                            <?php while ($lesson = $lessons->fetch_assoc()): ?>
+                        <div class="card-body" id="learn">
+                            <!-- Lesson Viewer -->
+                            <div class="mb-4">
+                                <div class="border rounded p-3">
+                                    <h5 class="mb-2"><?php echo $active_lesson ? htmlspecialchars($active_lesson['title']) : 'No lesson available'; ?></h5>
+                                    <p class="text-muted mb-3"><?php echo $active_lesson ? htmlspecialchars($active_lesson['description']) : ''; ?></p>
+                                    <div>
+                                        <?php if ($active_lesson && !empty($active_lesson['video_url'])): ?>
+                                            <?php 
+                                                $vurl = htmlspecialchars($active_lesson['video_url']);
+                                                $lower = strtolower($active_lesson['video_url']);
+                                                $is_mp4 = str_ends_with($lower, '.mp4') || str_ends_with($lower, '.webm') || str_ends_with($lower, '.ogg');
+                                                $is_youtube = (strpos($lower, 'youtube.com') !== false) || (strpos($lower, 'youtu.be') !== false);
+                                                function to_embed($url) {
+                                                    if (strpos($url, 'youtu.be/') !== false) {
+                                                        $parts = explode('youtu.be/', $url);
+                                                        $id = preg_split('/[?&]/', $parts[1])[0];
+                                                        return 'https://www.youtube.com/embed/' . $id;
+                                                    }
+                                                    if (strpos($url, 'youtube.com') !== false) {
+                                                        $qpos = strpos($url, 'v=');
+                                                        if ($qpos !== false) {
+                                                            $id = substr($url, $qpos + 2);
+                                                            $id = preg_split('/[&#]/', $id)[0];
+                                                            return 'https://www.youtube.com/embed/' . $id;
+                                                        }
+                                                    }
+                                                    return $url;
+                                                }
+                                            ?>
+                                            <?php if ($is_youtube): ?>
+                                                <div class="ratio ratio-16x9">
+                                                    <iframe src="<?php echo htmlspecialchars(to_embed($active_lesson['video_url'])); ?>" allowfullscreen></iframe>
+                                                </div>
+                                            <?php elseif ($is_mp4): ?>
+                                                <video class="w-100" controls>
+                                                    <source src="<?php echo $vurl; ?>">
+                                                </video>
+                                            <?php else: ?>
+                                                <div class="ratio ratio-16x9">
+                                                    <iframe src="<?php echo $vurl; ?>" allowfullscreen></iframe>
+                                                </div>
+                                            <?php endif; ?>
+                                        <?php else: ?>
+                                            <div class="ratio ratio-16x9 bg-light d-flex align-items-center justify-content-center rounded">
+                                                <div class="text-muted"><i class="fas fa-video"></i> No video for this lesson</div>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mt-3">
+                                        <div>
+                                            <?php if ($active_index > 0): ?>
+                                                <a class="btn btn-outline-secondary btn-sm" href="student_course_view.php?id=<?php echo $course_id; ?>&lesson_id=<?php echo (int)$lessons_list[$active_index-1]['id']; ?>"><i class="fas fa-arrow-left"></i> Prev</a>
+                                            <?php endif; ?>
+                                            <?php if ($active_index >= 0 && $active_index < count($lessons_list)-1): ?>
+                                                <a class="btn btn-outline-secondary btn-sm" href="student_course_view.php?id=<?php echo $course_id; ?>&lesson_id=<?php echo (int)$lessons_list[$active_index+1]['id']; ?>">Next <i class="fas fa-arrow-right"></i></a>
+                                            <?php endif; ?>
+                                            <a class="btn btn-outline-primary btn-sm" href="student_course_view.php?id=<?php echo $course_id; ?>&start=1"><i class="fas fa-redo"></i> Resume</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Notes -->
+                            <div class="mb-4">
+                                <div class="border rounded p-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="m-0"><i class="fas fa-sticky-note"></i> My Notes</h6>
+                                        <small class="text-muted">Notes are saved per lesson</small>
+                                    </div>
+                                    <textarea id="lessonNotes" class="form-control" rows="4" placeholder="Write your notes here..."></textarea>
+                                    <div class="text-end mt-2">
+                                        <button class="btn btn-sm btn-primary" id="saveNotesBtn"><i class="fas fa-save"></i> Save Notes</button>
+                                        <span id="saveNotesStatus" class="text-muted ms-2" style="display:none;">Saved</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <?php foreach ($lessons_list as $lessonIndex => $lesson): ?>
                                 <div class="lesson-item border rounded p-3 mb-3">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <div>
@@ -218,28 +337,16 @@ if ($lessons->num_rows > 0) {
                                         </div>
                                         <div>
                                             <?php if ($lesson_completion[$lesson['id']]): ?>
-                                                <span class="badge bg-success">Completed</span>
+                                                <span class="badge bg-success lesson-completed-badge" data-lesson-id="<?php echo $lesson['id']; ?>">Completed</span>
                                             <?php else: ?>
-                                                <form method="POST" style="display: inline;">
-                                                    <input type="hidden" name="lesson_id" value="<?php echo $lesson['id']; ?>">
-                                                    <button type="submit" name="mark_complete" class="btn btn-outline-success btn-sm">
-                                                        <i class="fas fa-check"></i> Mark Complete
-                                                    </button>
-                                                </form>
+                                                <a href="student_course_view.php?id=<?php echo $course_id; ?>&lesson_id=<?php echo (int)$lesson['id']; ?>" class="btn btn-primary btn-sm">
+                                                    <i class="fas fa-play"></i> View Lesson
+                                                </a>
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    
-                                    <?php if ($lesson['video_url']): ?>
-                                        <div class="mt-3">
-                                            <a href="<?php echo htmlspecialchars($lesson['video_url']); ?>" 
-                                               class="btn btn-primary btn-sm" target="_blank">
-                                                <i class="fas fa-play"></i> Watch Video
-                                            </a>
                                         </div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endwhile; ?>
+                            <?php endforeach; ?>
                         </div>
                     </div>
                 <?php endif; ?>
@@ -285,6 +392,9 @@ if ($lessons->num_rows > 0) {
                         <a href="course_details.php?id=<?php echo $course_id; ?>" class="btn btn-outline-secondary w-100">
                             <i class="fas fa-info-circle"></i> Course Details
                         </a>
+                        <a href="student_course_sections.php?course_id=<?php echo $course_id; ?>" class="btn btn-outline-success w-100 mt-2">
+                            <i class="fas fa-list"></i> Sections View
+                        </a>
                     </div>
                 </div>
 
@@ -301,6 +411,15 @@ if ($lessons->num_rows > 0) {
                         <p class="text-muted small">
                             Enrolled: <?php echo date('M j, Y', strtotime($course['enrolled_at'])); ?>
                         </p>
+                        <?php if ((int)$course['progress'] >= 100): ?>
+                            <a href="certificate.php?course_id=<?php echo $course_id; ?>" class="btn btn-success w-100 mt-2">
+                                <i class="fas fa-certificate"></i> Download Certificate
+                            </a>
+                        <?php else: ?>
+                            <button class="btn btn-outline-secondary w-100 mt-2" disabled title="Complete all lessons to unlock certificate">
+                                <i class="fas fa-certificate"></i> Certificate locked (100% required)
+                            </button>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -308,5 +427,16 @@ if ($lessons->num_rows > 0) {
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Minimal PHP-priority notification fallback if JS module not loaded
+        if (typeof window.showNotification !== 'function') {
+            window.showNotification = function(message) {
+                try {
+                    alert(message);
+                } catch (e) {}
+            };
+        }
+    </script>
+    <script src="assets/js/main.js"></script>
 </body>
 </html>

@@ -1,7 +1,6 @@
 <?php
-session_start();
-require_once 'includes/db_connect.php';
-require_once 'includes/auth.php';
+$page_title = 'E-Learning Platform';
+require_once __DIR__ . '/includes/header.php';
 
 // Fetch featured courses
 $featured_courses_query = "SELECT c.*, u.name as instructor_name, 
@@ -17,72 +16,6 @@ $featured_courses = $conn->query($featured_courses_query);
 $categories_query = "SELECT * FROM categories ORDER BY name";
 $categories = $conn->query($categories_query);
 ?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>E-Learning Platform</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="assets/css/style.css" rel="stylesheet">
-</head>
-<body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-        <div class="container">
-            <a class="navbar-brand" href="index.php">
-                <i class="fas fa-graduation-cap"></i> E-Learning Platform
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="index.php">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="courses.php">Courses</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="categories.php">Categories</a>
-                    </li>
-                </ul>
-                <ul class="navbar-nav">
-                    <?php if (isset($_SESSION['user_id'])): ?>
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                                <i class="fas fa-user"></i> <?php echo $_SESSION['name']; ?>
-                            </a>
-                            <ul class="dropdown-menu">
-                                <?php if ($_SESSION['role'] == 'student'): ?>
-                                    <li><a class="dropdown-item" href="student_dashboard.php">Dashboard</a></li>
-                                    <li><a class="dropdown-item" href="student_courses.php">My Courses</a></li>
-                                <?php elseif ($_SESSION['role'] == 'instructor'): ?>
-                                    <li><a class="dropdown-item" href="instructor_dashboard.php">Dashboard</a></li>
-                                    <li><a class="dropdown-item" href="instructor_courses.php">My Courses</a></li>
-                                <?php elseif ($_SESSION['role'] == 'admin'): ?>
-                                    <li><a class="dropdown-item" href="admin_dashboard.php">Admin Dashboard</a></li>
-                                <?php endif; ?>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="logout.php">Logout</a></li>
-                            </ul>
-                        </li>
-                    <?php else: ?>
-                        <li class="nav-item">
-                            <a class="nav-link" href="login.php">Login</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="register.php">Register</a>
-                        </li>
-                    <?php endif; ?>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
     <!-- Hero Section -->
     <div class="hero-section bg-primary text-white py-5">
         <div class="container">
@@ -163,22 +96,4 @@ $categories = $conn->query($categories_query);
         </div>
     </section>
 
-    <!-- Footer -->
-    <footer class="bg-dark text-white py-4">
-        <div class="container">
-            <div class="row">
-                <div class="col-md-6">
-                    <h5>E-Learning Platform</h5>
-                    <p>Empowering learners worldwide with quality education.</p>
-                </div>
-                <div class="col-md-6 text-md-end">
-                    <p>&copy; 2024 E-Learning Platform. All rights reserved.</p>
-                </div>
-            </div>
-        </div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="assets/js/main.js"></script>
-</body>
-</html> 
+<?php include __DIR__ . '/includes/footer.php'; ?>

@@ -10,6 +10,17 @@ $user_id = $_SESSION['user_id'];
 $message = '';
 $error = '';
 
+// Ensure sections table exists (used by student/instructor pages)
+$conn->query("CREATE TABLE IF NOT EXISTS course_sections (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  course_id INT NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  content TEXT,
+  `order` INT DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX(course_id), INDEX(`order`)
+)");
+
 // Get categories for dropdown
 $categories_query = "SELECT id, name FROM categories ORDER BY name";
 $categories_result = $conn->query($categories_query);
@@ -58,6 +69,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param("ssiids", $title, $description, $user_id, $category_id, $price, $thumbnail_path);
             
             if ($stmt->execute()) {
+                $new_course_id = $stmt->insert_id;
+
+                // Insert any provided sections
+                if (isset($_POST['section_title']) && is_array($_POST['section_title'])) {
+                    $sec_titles = $_POST['section_title'];
+                    $sec_contents = isset($_POST['section_content']) ? $_POST['section_content'] : [];
+                    $sec_orders = isset($_POST['section_order']) ? $_POST['section_order'] : [];
+                    $ins = $conn->prepare("INSERT INTO course_sections (course_id, title, content, `order`) VALUES (?, ?, ?, ?)");
+                    foreach ($sec_titles as $idx => $st) {
+                        $st = trim($st);
+                        if ($st === '') { continue; }
+                        $sc = isset($sec_contents[$idx]) ? trim($sec_contents[$idx]) : '';
+                        $so = isset($sec_orders[$idx]) ? (int)$sec_orders[$idx] : $idx + 1;
+                        $ins->bind_param('issi', $new_course_id, $st, $sc, $so);
+                        $ins->execute();
+                    }
+                }
+
                 $message = "Course created successfully!";
                 // Redirect to instructor courses page after 2 seconds
                 header("refresh:2;url=instructor_courses.php");
@@ -215,7 +244,63 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
                                 <div class="form-text">Upload a thumbnail image (JPG, PNG, GIF). Max size: 2MB.</div>
                             </div>
 
-                            <div class="d-flex justify-content-between">
+                            <!-- Sections (optional) -->
+                            <div class="card mt-4">
+                                <div class="card-header">
+                                    <h5 class="mb-0"><i class="fas fa-list"></i> Sections (optional)</h5>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-muted small">Add course sections now. You can manage them later too.</p>
+                                    <?php 
+                                        $preset_count = 5; 
+                                        for ($i = 0; $i < $preset_count; $i++): ?>
+                                        <div class="border rounded p-3 mb-3">
+                                            <div class="row g-3">
+                                                <div class="col-md-7">
+                                                    <label class="form-label">Section Title</label>
+                                                    <input type="text" name="section_title[]" class="form-control" placeholder="e.g., Introduction">
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <label class="form-label">Order</label>
+                                                    <input type="number" name="section_order[]" class="form-control" value="<?php echo $i+1; ?>">
+                                                </div>
+                                                <div class="col-12">
+                                                    <label class="form-label">Content (optional)</label>
+                                                    <textarea name="section_content[]" class="form-control" rows="2" placeholder="Short text or link..."></textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <?php endfor; ?>
+
+                                    <?php if ($edit_mode): ?>
+                                        <hr>
+                                        <h6 class="mb-2">Existing Sections</h6>
+                                        <?php
+                                            $sec_rs = $conn->prepare("SELECT * FROM course_sections WHERE course_id = ? ORDER BY `order`, id");
+                                            $sec_rs->bind_param('i', $course_id);
+                                            $sec_rs->execute();
+                                            $existing = $sec_rs->get_result();
+                                        ?>
+                                        <?php if ($existing->num_rows === 0): ?>
+                                            <div class="text-muted">No sections yet.</div>
+                                        <?php else: ?>
+                                            <ul class="list-group">
+                                                <?php while ($s = $existing->fetch_assoc()): ?>
+                                                    <li class="list-group-item d-flex justify-content-between align-items-start">
+                                                        <div>
+                                                            <div class="fw-semibold"><?php echo htmlspecialchars($s['title']); ?></div>
+                                                            <small class="text-muted">Order: <?php echo (int)$s['order']; ?> • ID: <?php echo (int)$s['id']; ?></small>
+                                                            <?php if (!empty($s['content'])): ?><div class="text-muted mt-2" style="white-space:pre-wrap;">&nbsp;<?php echo nl2br(htmlspecialchars($s['content'])); ?></div><?php endif; ?>
+                                                        </div>
+                                                    </li>
+                                                <?php endwhile; ?>
+                                            </ul>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between mt-3">
                                 <a href="instructor_courses.php" class="btn btn-secondary">
                                     <i class="fas fa-arrow-left"></i> Back to Courses
                                 </a>

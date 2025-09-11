@@ -39,6 +39,17 @@ if ($already_enrolled) {
     redirect('student_course_view.php?id=' . $course_id);
 }
 
+// Ensure payments table exists (for demo record keeping)
+$conn->query("CREATE TABLE IF NOT EXISTS payments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  course_id INT NOT NULL,
+  amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  status VARCHAR(20) NOT NULL,
+  paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX(student_id), INDEX(course_id)
+)");
+
 // Handle payment confirmation
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
     // Create enrollment

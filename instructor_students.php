@@ -229,6 +229,11 @@ $total_students = $stmt->get_result()->fetch_assoc()['total'];
                                                         <?php echo date('M j, Y', strtotime($student['joined_date'])); ?>
                                                     </small>
                                                 </td>
+                                                <td>
+                                                    <a class="btn btn-sm btn-outline-primary" href="student_view.php?student_id=<?php echo (int)$student['id']; ?>&course_id=<?php echo (int)$student['course_id']; ?>">
+                                                        <i class="fas fa-id-badge"></i> View Profile
+                                                    </a>
+                                                </td>
                                             </tr>
                                         <?php endwhile; ?>
                                     </tbody>

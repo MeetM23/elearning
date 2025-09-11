@@ -89,12 +89,18 @@ $courses = $stmt->get_result();
                 <ul class="navbar-nav">
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-chalkboard-teacher"></i> <?php echo $_SESSION['name']; ?>
+                            <?php if (!empty($_SESSION['profile_image'])): ?>
+                                <img src="<?php echo htmlspecialchars($_SESSION['profile_image']); ?>" alt="avatar" class="rounded-circle me-2" style="width:24px;height:24px;object-fit:cover;">
+                            <?php else: ?>
+                                <i class="fas fa-chalkboard-teacher me-1"></i>
+                            <?php endif; ?>
+                            <?php echo $_SESSION['name']; ?>
                         </a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="instructor_dashboard.php">Dashboard</a></li>
                             <li><a class="dropdown-item" href="instructor_courses.php">My Courses</a></li>
                             <li><a class="dropdown-item" href="instructor_create_course.php">Create Course</a></li>
+                            <li><a class="dropdown-item" href="profile.php">Profile</a></li>
                             <li><a class="dropdown-item" href="instructor_students.php">My Students</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="logout.php">Logout</a></li>
@@ -129,7 +135,7 @@ $courses = $stmt->get_result();
             <div class="col-md-9 col-lg-10">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h1>My Courses</h1>
-                    <a href="instructor_create_course.php" class="btn btn-success">
+                    <a href="instructor_create_course.php" class="btn btn.success">
                         <i class="fas fa-plus"></i> Create New Course
                     </a>
                 </div>
@@ -230,6 +236,10 @@ $courses = $stmt->get_result();
                                                         <a href="instructor_students.php?course_id=<?php echo $course['id']; ?>" 
                                                            class="btn btn-sm btn-outline-info" title="View Students">
                                                             <i class="fas fa-users"></i>
+                                                        </a>
+                                                        <a href="instructor_sections_manage.php?course_id=<?php echo $course['id']; ?>" 
+                                                           class="btn btn-sm btn-outline-success" title="Manage Sections">
+                                                            <i class="fas fa-list"></i>
                                                         </a>
                                                         <button type="button" class="btn btn-sm btn-outline-danger" 
                                                                 onclick="confirmDelete(<?php echo $course['id']; ?>, '<?php echo htmlspecialchars($course['title']); ?>')" 

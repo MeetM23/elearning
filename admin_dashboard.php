@@ -1,6 +1,6 @@
 <?php
-session_start();
-require_once 'includes/db_connect.php';
+$page_title = 'Admin Dashboard';
+require_once __DIR__ . '/includes/header.php';
 require_once 'includes/auth.php';
 
 // Require admin role
@@ -55,57 +55,6 @@ $top_courses_query = "SELECT c.title, c.instructor_id, u.name as instructor_name
                       LIMIT 5";
 $top_courses = $conn->query($top_courses_query);
 ?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - E-Learning Platform</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="assets/css/style.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-</head>
-<body class="bg-light">
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-        <div class="container">
-            <a class="navbar-brand" href="index.php">
-                <i class="fas fa-graduation-cap"></i> E-Learning Platform
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="index.php">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="courses.php">Courses</a>
-                    </li>
-                </ul>
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user-shield"></i> <?php echo $_SESSION['name']; ?>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="admin_dashboard.php">Dashboard</a></li>
-                            <li><a class="dropdown-item" href="admin_users.php">Manage Users</a></li>
-                            <li><a class="dropdown-item" href="admin_courses.php">Manage Courses</a></li>
-                            <li><a class="dropdown-item" href="admin_categories.php">Categories</a></li>
-                            <li><a class="dropdown-item" href="admin_reports.php">Reports</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="logout.php">Logout</a></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
     <div class="container-fluid mt-4">
         <div class="row">
             <!-- Sidebar -->
@@ -255,6 +204,4 @@ $top_courses = $conn->query($top_courses_query);
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html> 
+<?php include __DIR__ . '/includes/footer.php'; ?>
